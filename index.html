@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#173d32">
+<title>Meu Controle de Gastos</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6f4;color:#18231f;font:16px system-ui,-apple-system,Segoe UI,sans-serif}
+main{max-width:520px;margin:auto;padding:18px 15px 40px}.top{display:flex;justify-content:space-between;align-items:center;margin:4px 0 16px}
+h1{font-size:23px;margin:0}small,.muted{color:#65736c}.card{background:white;border-radius:18px;padding:17px;margin:12px 0;box-shadow:0 2px 12px #102b1a0b}
+.hero{background:#173d32;color:white}.hero small{color:#d2e5db}.total{font-size:32px;font-weight:750;margin:5px 0}
+label{display:block;font-weight:650;margin:12px 0 6px}input,select,button{font:inherit;width:100%;padding:12px;border-radius:12px;border:1px solid #d9e2dd;background:white}
+button{border:0;background:#173d32;color:white;font-weight:650;cursor:pointer;margin-top:10px}.secondary{background:#e6eee9;color:#173d32}
+.row{display:flex;gap:10px}.row>*{flex:1}.tabs{display:flex;gap:6px}.tabs button{background:#e6eee9;color:#173d32;margin:0;padding:9px}.tabs button.active{background:#173d32;color:white}
+.entry{display:flex;align-items:center;justify-content:space-between;gap:8px;border-bottom:1px solid #edf1ee;padding:12px 0}.entry:last-child{border-bottom:0}.entry .desc{font-weight:650}.entry .sub{font-size:12px;color:#65736c}.delete{width:auto;margin:0;padding:7px 10px;background:#f6e8e6;color:#8d2c20}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}.stat{background:#f1f5f2;padding:12px;border-radius:12px}.stat strong{display:block;font-size:19px}
+#voiceStatus{font-size:13px;color:#65736c;margin-top:6px}.categoryRow{display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid #edf1ee}
+</style></head>
+<body><main>
+<div class="top"><div><h1>Meu Controle de Gastos</h1><small>Registre e acompanhe suas despesas</small></div><span style="font-size:26px">💰</span></div>
+<div class="card hero"><small id="periodLabel">Total de hoje</small><div class="total" id="periodTotal">R$ 0,00</div><small id="monthTotalLabel">No mês: R$ 0,00</small></div>
+<div class="card">
+<h3 style="margin:0">Adicionar gasto</h3>
+<label for="description">Descrição</label><input id="description" placeholder="Ex.: almoço, mercado, gasolina">
+<label for="amount">Valor (R$)</label><input id="amount" inputmode="decimal" placeholder="0,00">
+<div class="row"><div><label>Categoria</label><select id="category"><option>Alimentação</option><option>Mercado</option><option>Transporte</option><option>Casa / Contas</option><option>Saúde</option><option>Lazer</option><option>Compras</option><option>Outros</option></select></div><div><label>Data</label><input id="date" type="date"></div></div>
+<button id="add">Registrar gasto</button><button id="voice" class="secondary">🎙️ Registrar por voz</button><div id="voiceStatus"></div>
+<small>Exemplo: “Gastei 32 reais no mercado hoje”. A fala é transcrita para você revisar antes de salvar.</small>
+</div>
+<div class="card"><h3 style="margin-top:0">Resumo</h3><div class="tabs"><button class="active" data-view="day">Diário</button><button data-view="week">Semanal</button><button data-view="month">Mensal</button></div>
+<div class="stats" style="margin-top:12px"><div class="stat"><small>Período selecionado</small><strong id="viewTotal">R$ 0,00</strong></div><div class="stat"><small>Quantidade</small><strong id="viewCount">0</strong></div></div>
+<div id="categoryTotals" style="margin-top:12px"></div></div>
+<div class="card"><h3 style="margin-top:0">Histórico</h3><div id="history"><p class="muted">Nenhum gasto registrado ainda.</p></div></div>
+</main>
+<script>
+const $=id=>document.getElementById(id), money=n=>n.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+let expenses=JSON.parse(localStorage.getItem('expenses_v1')||'[]'), view='day';
+const today=()=>new Date().toISOString().slice(0,10);
+$('date').value=today();
+function parseValue(v){return Number(String(v).replace(/\s/g,'').replace(/\./g,'').replace(',','.'))}
+function weekStart(d){let x=new Date(d+'T12:00:00');let day=(x.getDay()+6)%7;x.setDate(x.getDate()-day);return x.toISOString().slice(0,10)}
+function inView(e){let d=e.date, t=today(); if(view==='day')return d===t;if(view==='month')return d.slice(0,7)===t.slice(0,7);return weekStart(d)===weekStart(t)}
+function render(){
+ localStorage.setItem('expenses_v1',JSON.stringify(expenses));
+ let todaySum=expenses.filter(e=>e.date===today()).reduce((s,e)=>s+e.amount,0);
+ let monthSum=expenses.filter(e=>e.date.slice(0,7)===today().slice(0,7)).reduce((s,e)=>s+e.amount,0);
+ $('periodTotal').textContent=money(view==='day'?todaySum:expenses.filter(inView).reduce((s,e)=>s+e.amount,0));
+ $('periodLabel').textContent=view==='day'?'Total de hoje':view==='week'?'Total desta semana':'Total deste mês';
+ $('monthTotalLabel').textContent='No mês: '+money(monthSum);
+ let filtered=expenses.filter(inView), sum=filtered.reduce((s,e)=>s+e.amount,0);
+ $('viewTotal').textContent=money(sum);$('viewCount').textContent=filtered.length;
+ let groups={};filtered.forEach(e=>groups[e.category]=(groups[e.category]||0)+e.amount);
+ $('categoryTotals').innerHTML=Object.entries(groups).sort((a,b)=>b[1]-a[1]).map(([c,v])=>`<div class="categoryRow"><span>${c}</span><strong>${money(v)}</strong></div>`).join('')||'<p class="muted">Sem despesas nesse período.</p>';
+ $('history').innerHTML=expenses.slice().sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id).map(e=>`<div class="entry"><div><div class="desc">${escapeHtml(e.description)}</div><div class="sub">${e.category} · ${new Date(e.date+'T12:00:00').toLocaleDateString('pt-BR')}</div></div><strong>${money(e.amount)}</strong><button class="delete" onclick="removeExpense(${e.id})">×</button></div>`).join('')||'<p class="muted">Nenhum gasto registrado ainda.</p>';
+}
+function escapeHtml(s){return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+window.removeExpense=id=>{expenses=expenses.filter(e=>e.id!==id);render()}
+$('add').onclick=()=>{let d=$('description').value.trim(),a=parseValue($('amount').value);if(!d||!Number.isFinite(a)||a<=0){alert('Preencha a descrição e um valor válido.');return}expenses.push({id:Date.now(),description:d,amount:a,category:$('category').value,date:$('date').value||today()});$('description').value='';$('amount').value='';render()};
+document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{view=b.dataset.view;document.querySelectorAll('[data-view]').forEach(x=>x.classList.toggle('active',x===b));render()});
+$('voice').onclick=()=>{
+ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!SR){$('voiceStatus').textContent='Reconhecimento de voz não disponível neste navegador. Use o microfone do teclado para ditar.';return}
+ const r=new SR();r.lang='pt-BR';r.interimResults=false;r.maxAlternatives=1;
+ $('voiceStatus').textContent='Estou ouvindo… fale seu gasto.';
+ r.onresult=ev=>{let t=ev.results[0][0].transcript;$('description').value=t;
+ let match=t.match(/(\d+(?:[.,]\d{1,2})?)\s*(?:reais|real|r\$)?/i);if(match)$('amount').value=match[1].replace('.',',');
+ let lower=t.toLowerCase();if(/mercado|supermercado/.test(lower))$('category').value='Mercado';else if(/gasolina|combustível|uber|ônibus|transporte/.test(lower))$('category').value='Transporte';else if(/almoço|jantar|lanche|comida|café/.test(lower))$('category').value='Alimentação';else if(/farmácia|remédio|consulta/.test(lower))$('category').value='Saúde';
+ $('voiceStatus').textContent='Confira os campos e toque em “Registrar gasto”.'};
+ r.onerror=ev=>$('voiceStatus').textContent='Não consegui reconhecer a fala ('+ev.error+'). Tente novamente.';
+ r.onend=()=>{};r.start();
+};
+render();
+</script></body></html>

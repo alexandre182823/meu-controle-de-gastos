@@ -1,0 +1,6 @@
+Meu Controle de Gastos — protótipo
+
+Abra index.html em um navegador moderno. Os gastos ficam salvos localmente no navegador deste dispositivo (localStorage).
+Recursos: lançar despesas por texto, data, categoria; resumo diário/semanal/mensal; totais por categoria; histórico e exclusão.
+Voz: botão de reconhecimento de voz depende de suporte do navegador (SpeechRecognition); em navegadores sem suporte, use ditado do teclado Android.
+Nota: protótipo local, não sincroniza nem faz backup. Para instalar como aplicativo Android/PWA e melhorar o reconhecimento de voz, será necessário hospedar os arquivos com HTTPS ou empacotar em APK.
