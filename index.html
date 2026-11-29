@@ -24,7 +24,9 @@ button{border:0;background:#173d32;color:white;font-weight:650;cursor:pointer;ma
 <h3 style="margin:0">Adicionar gasto</h3>
 <label for="description">Descrição</label><input id="description" placeholder="Ex.: almoço, mercado, gasolina">
 <label for="amount">Valor (R$)</label><input id="amount" inputmode="decimal" placeholder="0,00">
-<div class="row"><div><label>Categoria</label><select id="category"><option>Alimentação</option><option>Mercado</option><option>Transporte</option><option>Casa / Contas</option><option>Saúde</option><option>Lazer</option><option>Compras</option><option>Outros</option></select></div><div><label>Data</label><input id="date" type="date"></div></div>
+<div class="row"><div><label>Categoria</label><select id="category"><option>Alimentação</option><option>Mercado</option><option>Transporte</option><option>Casa / Contas</option><option>Saúde</option><option>Lazer</option><option>Compras</option><option>Outros</option></select></div><div><label>1º vencimento</label><input id="date" type="date"></div></div>
+<label for="installments">Quantidade de parcelas</label><select id="installments"><option value="1">À vista (1x)</option><option value="2">2 parcelas</option><option value="3">3 parcelas</option><option value="4">4 parcelas</option><option value="5">5 parcelas</option><option value="6">6 parcelas</option><option value="7">7 parcelas</option><option value="8">8 parcelas</option><option value="9">9 parcelas</option><option value="10">10 parcelas</option><option value="11">11 parcelas</option><option value="12">12 parcelas</option><option value="18">18 parcelas</option><option value="24">24 parcelas</option></select>
+<small>O valor informado é o total da compra. As parcelas serão lançadas nos vencimentos mensais.</small>
 <button id="add">Registrar gasto</button><button id="voice" class="secondary">🎙️ Registrar por voz</button><div id="voiceStatus"></div>
 <small>Exemplo: “Gastei 32 reais no mercado hoje”. A fala é transcrita para você revisar antes de salvar.</small>
 </div>
@@ -39,12 +41,13 @@ let expenses=JSON.parse(localStorage.getItem('expenses_v1')||'[]'), view='day';
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 $('date').value=today();
 function parseValue(v){return Number(String(v).replace(/\s/g,'').replace(/\./g,'').replace(',','.'))}
+function addMonthsClamped(dateString, months){let [y,m,d]=dateString.split('-').map(Number);let targetMonth=m-1+months;let year=y+Math.floor(targetMonth/12);let month=((targetMonth%12)+12)%12;let lastDay=new Date(year,month+1,0).getDate();return year+'-'+String(month+1).padStart(2,'0')+'-'+String(Math.min(d,lastDay)).padStart(2,'0')}
 function weekStart(d){let x=new Date(d+'T12:00:00');let day=(x.getDay()+6)%7;x.setDate(x.getDate()-day);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0')}
-function inView(e){let d=e.date, ref=$('date').value||today(); if(view==='day')return d===today();if(view==='month')return d.slice(0,7)===ref.slice(0,7);return weekStart(d)===weekStart(ref)}
+function inView(e){let d=e.date, ref=$('date').value||today(); if(view==='day')return d===ref;if(view==='month')return d.slice(0,7)===ref.slice(0,7);return weekStart(d)===weekStart(ref)}
 function render(){
  localStorage.setItem('expenses_v1',JSON.stringify(expenses));
  let ref=$('date').value||today();
- let daySum=expenses.filter(e=>e.date===today()).reduce((s,e)=>s+e.amount,0);
+ let daySum=expenses.filter(e=>e.date===ref).reduce((s,e)=>s+e.amount,0);
  let monthSum=expenses.filter(e=>e.date.slice(0,7)===ref.slice(0,7)).reduce((s,e)=>s+e.amount,0);
  $('periodTotal').textContent=money(view==='day'?daySum:expenses.filter(inView).reduce((s,e)=>s+e.amount,0));
  $('periodLabel').textContent=view==='day'?'Total de hoje':view==='week'?'Total da semana da data selecionada':'Total do mês da data selecionada';
@@ -54,11 +57,11 @@ function render(){
  $('viewTotal').textContent=money(sum);$('viewCount').textContent=filtered.length;
  let groups={};filtered.forEach(e=>groups[e.category]=(groups[e.category]||0)+e.amount);
  $('categoryTotals').innerHTML=Object.entries(groups).sort((a,b)=>b[1]-a[1]).map(([c,v])=>`<div class="categoryRow"><span>${c}</span><strong>${money(v)}</strong></div>`).join('')||'<p class="muted">Sem despesas nesse período.</p>';
- $('history').innerHTML=expenses.slice().sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id).map(e=>`<div class="entry"><div><div class="desc">${escapeHtml(e.description)}</div><div class="sub">${e.category} · ${new Date(e.date+'T12:00:00').toLocaleDateString('pt-BR')}</div></div><strong>${money(e.amount)}</strong><button class="delete" onclick="removeExpense(${e.id})">×</button></div>`).join('')||'<p class="muted">Nenhum gasto registrado ainda.</p>';
+ $('history').innerHTML=expenses.slice().sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id).map(e=>`<div class="entry"><div><div class="desc">${escapeHtml(e.description)}</div><div class="sub">${e.category} · ${new Date(e.date+'T12:00:00').toLocaleDateString('pt-BR')}${e.installmentCount>1?' · Parcela '+e.installmentNumber+'/'+e.installmentCount:''}</div></div><strong>${money(e.amount)}</strong><button class="delete" onclick="removeExpense(${e.id})">×</button></div>`).join('')||'<p class="muted">Nenhum gasto registrado ainda.</p>';
 }
 function escapeHtml(s){return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 window.removeExpense=id=>{expenses=expenses.filter(e=>e.id!==id);render()}
-$('add').onclick=()=>{let d=$('description').value.trim(),a=parseValue($('amount').value);if(!d||!Number.isFinite(a)||a<=0){alert('Preencha a descrição e um valor válido.');return}expenses.push({id:Date.now(),description:d,amount:a,category:$('category').value,date:$('date').value||today()});$('description').value='';$('amount').value='';render()};
+$('add').onclick=()=>{let d=$('description').value.trim(),a=parseValue($('amount').value),count=Number($('installments').value),firstDate=$('date').value||today();if(!d||!Number.isFinite(a)||a<=0){alert('Preencha a descrição e um valor válido.');return}if(!Number.isInteger(count)||count<1||count>24){alert('Selecione uma quantidade válida de parcelas.');return}let totalCents=Math.round(a*100),base=Math.floor(totalCents/count),remainder=totalCents%count,groupId=Date.now();for(let i=0;i<count;i++){let cents=base+(i<remainder?1:0);expenses.push({id:groupId+i,groupId,description:d,amount:cents/100,category:$('category').value,date:addMonthsClamped(firstDate,i),installmentNumber:i+1,installmentCount:count})}$('description').value='';$('amount').value='';$('installments').value='1';render()};
 document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{view=b.dataset.view;document.querySelectorAll('[data-view]').forEach(x=>x.classList.toggle('active',x===b));render()});
 $('date').addEventListener('change',render);
 $('voice').onclick=()=>{
