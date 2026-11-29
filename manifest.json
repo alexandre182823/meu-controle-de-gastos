@@ -1,0 +1,15 @@
+{
+  "name": "Meu Controle de Gastos",
+  "short_name": "Meus Gastos",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f3f6f4",
+  "theme_color": "#173d32",
+  "icons": [
+    {
+      "src": "./icone-carteira-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
